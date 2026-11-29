@@ -70,7 +70,13 @@
       "paused": "Timer Gepauzeerd",
       "reset": "Timer Resetten",
       "delete": "Sessie Verwijderen"
-    }
+    },
+    "commentsLabel": "Comments",
+    "commentPlaceholder": "Add a comment...",
+    "commentFailedTitle": "Failed to add comment",
+    "commentDeleteFailedTitle": "Failed to delete comment",
+    "noComments": "No comments yet",
+    "unknownUser": "Unknown"
   },
   "toolbar": {
     "defaultProject": "Default Project"

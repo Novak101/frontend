@@ -85,6 +85,7 @@ import { getSafeBottomPadding } from '../../utils/SafeAreaUtils.js'
 import AttachmentBrowserModal from '../Modals/Inputs/AttachmentBrowserModal'
 import ConfirmationModal from '../Modals/Inputs/ConfirmationModal'
 import NoteViewerModal from '../Modals/Inputs/NoteViewerModal'
+import ChoreComments from '../components/ChoreComments.jsx'
 import LoadingComponent from '../components/Loading.jsx'
 import PendingBadge from '../components/PendingBadge'
 import RichTextEditor from '../components/RichTextEditor.jsx'
@@ -1082,6 +1083,11 @@ const ChoreView = () => {
             </Sheet>
           </Box>
         )}
+        <ChoreComments
+          choreId={choreId}
+          performers={performers}
+          currentUserId={impersonatedUser?.userId || userProfile?.id}
+        />
       </Box>
 
       <Card

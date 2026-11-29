@@ -257,6 +257,28 @@ const UpdateChoreAssignee = (id, assignee) => {
   })
 }
 
+const GetChoreComments = choreId => {
+  return Fetch(`/chores/${choreId}/comments`, {
+    method: 'GET',
+    headers: HEADERS(),
+  })
+}
+
+const CreateChoreComment = (choreId, text) => {
+  return Fetch(`/chores/${choreId}/comments`, {
+    method: 'POST',
+    headers: HEADERS(),
+    body: JSON.stringify({ text }),
+  })
+}
+
+const DeleteChoreComment = (choreId, commentId) => {
+  return Fetch(`/chores/${choreId}/comments/${commentId}`, {
+    method: 'DELETE',
+    headers: HEADERS(),
+  })
+}
+
 const CreateChore = chore => {
   return Fetch(`/chores/`, {
     method: 'POST',
@@ -1024,6 +1046,7 @@ export {
   CreateChildUser,
   CreateChore,
   createChore,
+  CreateChoreComment,
   CreateFilter,
   CreateLabel,
   CreateLongLiveToken,
@@ -1031,6 +1054,7 @@ export {
   CreateThing,
   DeleteChildUser,
   DeleteChore,
+  DeleteChoreComment,
   DeleteChoreHistory,
   DeleteCircleMember,
   DeleteFilter,
@@ -1048,6 +1072,7 @@ export {
   GetArchivedChores,
   GetChildUsers,
   GetChoreByID,
+  GetChoreComments,
   GetChoreDetailById,
   GetChoreHistory,
   GetChores,

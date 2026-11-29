@@ -70,7 +70,13 @@
       "paused": "Timer pausiert",
       "reset": "Timer zurücksetzen",
       "delete": "Sitzung löschen"
-    }
+    },
+    "commentsLabel": "Comments",
+    "commentPlaceholder": "Add a comment...",
+    "commentFailedTitle": "Failed to add comment",
+    "commentDeleteFailedTitle": "Failed to delete comment",
+    "noComments": "No comments yet",
+    "unknownUser": "Unknown"
   },
   "toolbar": {
     "defaultProject": "Default Project"
