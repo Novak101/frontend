@@ -1,4 +1,7 @@
+import CheckIcon from '@mui/icons-material/Check'
+import CloseIcon from '@mui/icons-material/Close'
 import DeleteIcon from '@mui/icons-material/Delete'
+import EditIcon from '@mui/icons-material/Edit'
 import SendIcon from '@mui/icons-material/Send'
 import {
   Avatar,
@@ -16,6 +19,7 @@ import {
   useChoreComments,
   useCreateChoreComment,
   useDeleteChoreComment,
+  useUpdateChoreComment,
 } from '../../queries/CommentQueries'
 import { useNotification } from '../../service/NotificationProvider'
 import { resolvePhotoURL } from '../../utils/Helpers'
@@ -40,9 +44,12 @@ const ChoreComments = ({ choreId, performers = [], currentUserId }) => {
   const { t } = useTranslation('chores')
   const { showError } = useNotification()
   const [draft, setDraft] = useState('')
+  const [editingId, setEditingId] = useState(null)
+  const [editDraft, setEditDraft] = useState('')
 
   const { data: comments = [], isLoading } = useChoreComments(choreId)
   const createComment = useCreateChoreComment(choreId)
+  const updateComment = useUpdateChoreComment(choreId)
   const deleteComment = useDeleteChoreComment(choreId)
 
   const handlePost = () => {
@@ -57,6 +64,36 @@ const ChoreComments = ({ choreId, performers = [], currentUserId }) => {
         })
       },
     })
+  }
+
+  const startEdit = comment => {
+    setEditingId(comment.id)
+    setEditDraft(comment.text)
+  }
+
+  const cancelEdit = () => {
+    setEditingId(null)
+    setEditDraft('')
+  }
+
+  const handleSaveEdit = commentId => {
+    const text = editDraft.trim()
+    if (!text) return
+    updateComment.mutate(
+      { commentId, text },
+      {
+        onSuccess: () => {
+          setEditingId(null)
+          setEditDraft('')
+        },
+        onError: error => {
+          showError({
+            title: t('choreView.commentEditFailedTitle'),
+            message: error.message,
+          })
+        },
+      },
+    )
   }
 
   const handleDelete = commentId => {
@@ -118,6 +155,10 @@ const ChoreComments = ({ choreId, performers = [], currentUserId }) => {
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           {comments.map(comment => {
             const author = performers.find(p => p.userId === comment.userId)
+            const isEditing = editingId === comment.id
+            const wasEdited =
+              comment.updatedAt &&
+              moment(comment.updatedAt).diff(moment(comment.createdAt), 'seconds') > 0
             return (
               <Box key={comment.id} sx={{ display: 'flex', gap: 1 }}>
                 <Avatar
@@ -134,25 +175,73 @@ const ChoreComments = ({ choreId, performers = [], currentUserId }) => {
                     </Typography>
                     <Typography level='body-xs' sx={{ color: 'text.tertiary' }}>
                       {getRelativeTime(comment.createdAt)}
+                      {wasEdited ? ` (${t('choreView.commentEdited')})` : ''}
                     </Typography>
                   </Box>
-                  <Typography
-                    level='body-sm'
-                    sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
-                  >
-                    {comment.text}
-                  </Typography>
+                  {isEditing ? (
+                    <Box sx={{ display: 'flex', gap: 1, mt: 0.5 }}>
+                      <Textarea
+                        value={editDraft}
+                        onChange={e => setEditDraft(e.target.value)}
+                        minRows={1}
+                        maxRows={6}
+                        autoFocus
+                        sx={{ flex: 1 }}
+                        onKeyDown={e => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault()
+                            handleSaveEdit(comment.id)
+                          } else if (e.key === 'Escape') {
+                            cancelEdit()
+                          }
+                        }}
+                      />
+                      <IconButton
+                        size='sm'
+                        variant='plain'
+                        color='success'
+                        disabled={!editDraft.trim() || updateComment.isPending}
+                        onClick={() => handleSaveEdit(comment.id)}
+                      >
+                        <CheckIcon fontSize='small' />
+                      </IconButton>
+                      <IconButton
+                        size='sm'
+                        variant='plain'
+                        color='neutral'
+                        onClick={cancelEdit}
+                      >
+                        <CloseIcon fontSize='small' />
+                      </IconButton>
+                    </Box>
+                  ) : (
+                    <Typography
+                      level='body-sm'
+                      sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
+                    >
+                      {comment.text}
+                    </Typography>
+                  )}
                 </Box>
-                {comment.userId === currentUserId && (
-                  <IconButton
-                    size='sm'
-                    variant='plain'
-                    color='neutral'
-                    onClick={() => handleDelete(comment.id)}
-                    sx={{ alignSelf: 'flex-start' }}
-                  >
-                    <DeleteIcon fontSize='small' />
-                  </IconButton>
+                {!isEditing && comment.userId === currentUserId && (
+                  <Box sx={{ display: 'flex', alignSelf: 'flex-start' }}>
+                    <IconButton
+                      size='sm'
+                      variant='plain'
+                      color='neutral'
+                      onClick={() => startEdit(comment)}
+                    >
+                      <EditIcon fontSize='small' />
+                    </IconButton>
+                    <IconButton
+                      size='sm'
+                      variant='plain'
+                      color='neutral'
+                      onClick={() => handleDelete(comment.id)}
+                    >
+                      <DeleteIcon fontSize='small' />
+                    </IconButton>
+                  </Box>
                 )}
               </Box>
             )

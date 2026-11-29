@@ -272,6 +272,14 @@ const CreateChoreComment = (choreId, text) => {
   })
 }
 
+const UpdateChoreComment = (choreId, commentId, text) => {
+  return Fetch(`/chores/${choreId}/comments/${commentId}`, {
+    method: 'PUT',
+    headers: HEADERS(),
+    body: JSON.stringify({ text }),
+  })
+}
+
 const DeleteChoreComment = (choreId, commentId) => {
   return Fetch(`/chores/${choreId}/comments/${commentId}`, {
     method: 'DELETE',
@@ -1128,6 +1136,7 @@ export {
   UnregisterDeviceToken,
   UpdateChildPassword,
   UpdateChoreAssignee,
+  UpdateChoreComment,
   UpdateChoreHistory,
   UpdateChorePriority,
   UpdateDueDate,
