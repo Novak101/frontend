@@ -141,9 +141,9 @@ const evaluateStatus = (chore, operator, value) => {
 }
 
 /**
- * Evaluate due date condition
+ * Evaluate a single due-date operator (no multi-select) against a chore.
  */
-const evaluateDueDate = (chore, operator, value) => {
+const evaluateSingleDueDateOperator = (chore, operator, value) => {
   const { nextDueDate } = chore
 
   // Handle "no due date" case
@@ -186,6 +186,12 @@ const evaluateDueDate = (chore, operator, value) => {
       )
     }
 
+    case 'isDueNext30Days': {
+      const in30Days = new Date(today)
+      in30Days.setDate(in30Days.getDate() + 30)
+      return dueDate >= today && dueDate < in30Days
+    }
+
     case 'before': {
       const targetDate = value === 'today' ? today : new Date(value)
       return dueDate < targetDate
@@ -204,6 +210,21 @@ const evaluateDueDate = (chore, operator, value) => {
     default:
       return false
   }
+}
+
+/**
+ * Evaluate due date condition. `isAnyOf` carries an array of due-date
+ * operators in `value` and matches if any of them match (e.g. a saved filter
+ * selecting both "Overdue" and "This Week"); any other operator is evaluated
+ * as a single legacy condition for backward compatibility with filters saved
+ * before multi-select existed.
+ */
+const evaluateDueDate = (chore, operator, value) => {
+  if (operator === 'isAnyOf') {
+    const operators = Array.isArray(value) ? value : [value]
+    return operators.some(op => evaluateSingleDueDateOperator(chore, op))
+  }
+  return evaluateSingleDueDateOperator(chore, operator, value)
 }
 
 /**

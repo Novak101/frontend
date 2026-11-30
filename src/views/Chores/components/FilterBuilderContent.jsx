@@ -17,6 +17,7 @@ export const DUE_DATE_OPTIONS = [
   { value: 'isDueToday', label: 'Today', color: 'warning' },
   { value: 'isDueTomorrow', label: 'Tomorrow', color: 'primary' },
   { value: 'isDueThisWeek', label: 'This Week', color: 'primary' },
+  { value: 'isDueNext30Days', label: 'Next 30 Days', color: 'primary' },
   { value: 'isDueThisMonth', label: 'This Month', color: 'neutral' },
   { value: 'hasNoDueDate', label: 'No Due Date', color: 'neutral' },
   { value: 'hasDueDate', label: 'Has Due Date', color: 'neutral' },
@@ -44,7 +45,7 @@ export const defaultSelections = () => ({
   priority: { operator: 'is', values: [] },
   label: { operator: 'is', values: [] },
   project: { operator: 'is', values: [] },
-  dueDate: { operator: null },
+  dueDate: { operators: [] },
   points: { operator: 'greaterThan', value: 0, active: false },
 })
 
@@ -53,7 +54,16 @@ export const conditionsToSelections = conditions => {
   if (!conditions) return sel
   conditions.forEach(c => {
     if (c.type === 'dueDate') {
-      sel.dueDate = { operator: c.operator }
+      // 'isAnyOf' carries the multi-select array; any other operator is a
+      // legacy single-operator condition from before multi-select existed.
+      sel.dueDate = {
+        operators:
+          c.operator === 'isAnyOf'
+            ? Array.isArray(c.value)
+              ? c.value
+              : []
+            : [c.operator],
+      }
     } else if (c.type === 'points') {
       sel.points = { operator: c.operator, value: c.value ?? 0, active: true }
     } else if (c.type in sel) {
@@ -83,11 +93,11 @@ export const selectionsToConditions = selections => {
       }
     },
   )
-  if (selections.dueDate.operator) {
+  if (selections.dueDate.operators?.length > 0) {
     conditions.push({
       type: 'dueDate',
-      operator: selections.dueDate.operator,
-      value: null,
+      operator: 'isAnyOf',
+      value: selections.dueDate.operators,
     })
   }
   if (selections.points.active) {
@@ -175,10 +185,13 @@ const FilterBuilderContent = ({
     }))
 
   const toggleDueDate = op =>
-    onSelectionsChange(prev => ({
-      ...prev,
-      dueDate: { operator: prev.dueDate.operator === op ? null : op },
-    }))
+    onSelectionsChange(prev => {
+      const cur = prev.dueDate.operators || []
+      const next = cur.includes(op)
+        ? cur.filter(o => o !== op)
+        : [...cur, op]
+      return { ...prev, dueDate: { operators: next } }
+    })
 
   const setPointsOperator = op =>
     onSelectionsChange(prev => ({
@@ -326,7 +339,9 @@ const FilterBuilderContent = ({
       <SectionHeader icon={<CalendarMonth />} label='Due Date' />
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
         {DUE_DATE_OPTIONS.map(opt => {
-          const isSelected = selections.dueDate.operator === opt.value
+          const isSelected = (selections.dueDate.operators || []).includes(
+            opt.value,
+          )
           return (
             <Chip
               key={opt.value}
