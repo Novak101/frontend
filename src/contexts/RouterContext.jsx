@@ -43,6 +43,7 @@ import APITokenSettings from '../views/Settings/APITokenSettings'
 import LocalizationSettings from '../views/Settings/LocalizationSettings'
 import MFASettings from '../views/Settings/MFASettings'
 import NotificationSetting from '../views/Settings/NotificationSetting'
+import PasskeySettings from '../views/Settings/PasskeySettings'
 import PrivacyAnalyticsSettings from '../views/Settings/PrivacyAnalyticsSettings'
 import ProfileSettings from '../views/Settings/ProfileSettings'
 import SidepanelSettings from '../views/Settings/SidepanelSettings'
@@ -99,6 +100,10 @@ const Router = createBrowserRouter([
           {
             path: 'mfa',
             element: <MFASettings />,
+          },
+          {
+            path: 'passkeys',
+            element: <PasskeySettings />,
           },
           {
             path: 'apitokens',

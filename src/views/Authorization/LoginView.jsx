@@ -3,13 +3,13 @@ import { Capacitor } from '@capacitor/core'
 import { Device } from '@capacitor/device'
 // import { GoogleAuth } from '@codetrix-studio/capacitor-google-auth'
 import { SocialLogin } from '@capgo/capacitor-social-login'
-import { SettingsOutlined } from '@mui/icons-material'
+import { Fingerprint, SettingsOutlined } from '@mui/icons-material'
 import AppleIcon from '@mui/icons-material/Apple'
 import GoogleIcon from '@mui/icons-material/Google'
 import { Avatar, Box, Button, IconButton, Link, Typography } from '@mui/joy'
 import { useQueryClient } from '@tanstack/react-query'
 import Cookies from 'js-cookie'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { LoginSocialGoogle } from 'reactjs-social-login'
@@ -20,8 +20,14 @@ import { useResource } from '../../queries/ResourceQueries'
 import { useUserProfile } from '../../queries/UserQueries.jsx'
 import { useNotification } from '../../service/NotificationProvider'
 import { apiClient } from '../../utils/ApiClient'
-import { getPendingInvite } from '../../utils/PendingInvite'
+import {
+  BeginPasskeyLogin,
+  FinishPasskeyLogin,
+  GetPasskeys,
+} from '../../utils/Fetcher'
 import { resolvePhotoURL } from '../../utils/Helpers'
+import { isPasskeySupported } from '../../utils/Passkey'
+import { getPendingInvite } from '../../utils/PendingInvite'
 import { saveTokens } from '../../utils/TokenStorage'
 import { buildChildUsername, getUserDisplayInfo } from '../../utils/UserHelpers'
 import {
@@ -35,8 +41,9 @@ import {
 import AuthShell from './AuthShell'
 import { authButtonSx } from './authStyles'
 import MFAVerificationModal from './MFAVerificationModal'
+import PasskeyPromptModal from './PasskeyPromptModal'
 
-const SegmentedControl = ({ value, onChange, options }) => (
+const SegmentedControl = ({ onChange, options, value }) => (
   <Box
     role='tablist'
     sx={{
@@ -94,8 +101,11 @@ const LoginView = () => {
   const [password, setPassword] = useState('')
   const [mfaModalOpen, setMfaModalOpen] = useState(false)
   const [mfaSessionToken, setMfaSessionToken] = useState('')
+  const [passkeyPromptOpen, setPasskeyPromptOpen] = useState(false)
+  const afterPasskeyPromptRef = useRef(null)
   const [isAppleSignInSupported, setIsAppleSignInSupported] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isPasskeySubmitting, setIsPasskeySubmitting] = useState(false)
 
   // Child login state
   const [loginType, setLoginType] = useState('primary')
@@ -221,18 +231,69 @@ const LoginView = () => {
       // Refetch user profile after successful login
       queryClient.refetchQueries(['userProfile'])
 
-      const redirectUrl = Cookies.get('ca_redirect')
-      if (redirectUrl && redirectUrl !== '/') {
-        Cookies.remove('ca_redirect')
-        Navigate(redirectUrl)
-      } else {
-        Navigate('/chores')
-      }
+      maybePromptPasskeySetup(() => {
+        const redirectUrl = Cookies.get('ca_redirect')
+        if (redirectUrl && redirectUrl !== '/') {
+          Cookies.remove('ca_redirect')
+          Navigate(redirectUrl)
+        } else {
+          Navigate('/chores')
+        }
+      })
     } else {
       showError({
         title: t('loginFailed'),
         message: result.error || t('genericError'),
       })
+    }
+  }
+
+  // Usernameless passkey login - the authenticator itself supplies which stored
+  // credential/account to use, so there's no username field involved at all.
+  const handlePasskeyLogin = async () => {
+    if (!isPasskeySupported()) {
+      showError({
+        title: t('passkeyLoginFailed'),
+        message: t('passkeyUnsupportedMessage'),
+      })
+      return
+    }
+    setIsPasskeySubmitting(true)
+    try {
+      const beginResp = await BeginPasskeyLogin()
+      if (!beginResp.ok) throw new Error('begin-failed')
+      const beginData = await beginResp.json()
+      const requestOptions =
+        window.PublicKeyCredential.parseRequestOptionsFromJSON(
+          beginData.options.publicKey,
+        )
+      const assertion = await navigator.credentials.get({
+        publicKey: requestOptions,
+      })
+      const finishResp = await FinishPasskeyLogin(
+        beginData.sessionToken,
+        assertion.toJSON(),
+      )
+      if (!finishResp.ok) throw new Error('finish-failed')
+      const tokenData = await finishResp.json()
+      await saveTokens({
+        accessToken: tokenData.access_token,
+        accessTokenExpiry: tokenData.access_token_expiry,
+        refreshToken: tokenData.refresh_token,
+        refreshTokenExpiry: tokenData.refresh_token_expiry,
+      })
+      queryClient.invalidateQueries(['userProfile'])
+      // No passkey prompt here - they just used one.
+      getUserProfileAndNavigateToHome()
+    } catch (error) {
+      if (error?.name !== 'NotAllowedError') {
+        showError({
+          title: t('passkeyLoginFailed'),
+          message: t('passkeyLoginFailedMessage'),
+        })
+      }
+    } finally {
+      setIsPasskeySubmitting(false)
     }
   }
 
@@ -290,13 +351,15 @@ const LoginView = () => {
           // Refetch user profile after successful OAuth login
           queryClient.invalidateQueries(['userProfile'])
 
-          const redirectUrl = Cookies.get('ca_redirect')
-          if (redirectUrl) {
-            Cookies.remove('ca_redirect')
-            Navigate(redirectUrl)
-          } else {
-            getUserProfileAndNavigateToHome()
-          }
+          maybePromptPasskeySetup(() => {
+            const redirectUrl = Cookies.get('ca_redirect')
+            if (redirectUrl) {
+              Cookies.remove('ca_redirect')
+              Navigate(redirectUrl)
+            } else {
+              getUserProfileAndNavigateToHome()
+            }
+          })
         }
       } else {
         const providerName = provider === 'apple' ? 'Apple' : 'Google'
@@ -313,6 +376,40 @@ const LoginView = () => {
       })
     }
   }
+  // Shown once after a successful login if the account has no passkeys yet and this
+  // browser can even use them. "Not now" is remembered so it doesn't nag on every login.
+  const maybePromptPasskeySetup = async proceed => {
+    if (
+      !isPasskeySupported() ||
+      localStorage.getItem('passkeyPromptDismissed') === 'true'
+    ) {
+      proceed()
+      return
+    }
+    try {
+      const response = await GetPasskeys()
+      if (response.ok) {
+        const data = await response.json()
+        if ((data.res || []).length === 0) {
+          afterPasskeyPromptRef.current = proceed
+          setPasskeyPromptOpen(true)
+          return
+        }
+      }
+    } catch (error) {
+      // Fall through to normal navigation - this prompt is a nice-to-have, never a blocker.
+    }
+    proceed()
+  }
+
+  const handlePasskeyPromptDone = () => {
+    setPasskeyPromptOpen(false)
+    localStorage.setItem('passkeyPromptDismissed', 'true')
+    const proceed = afterPasskeyPromptRef.current
+    afterPasskeyPromptRef.current = null
+    if (proceed) proceed()
+  }
+
   const getUserProfileAndNavigateToHome = () => {
     // Refetch user profile after login using React Query
     queryClient.invalidateQueries(['userProfile']).then(() => {
@@ -342,13 +439,15 @@ const LoginView = () => {
     // Refetch user profile after MFA success
     queryClient.invalidateQueries(['userProfile'])
 
-    const redirectUrl = Cookies.get('ca_redirect')
-    if (redirectUrl) {
-      Cookies.remove('ca_redirect')
-      Navigate(redirectUrl)
-    } else {
-      Navigate('/chores')
-    }
+    maybePromptPasskeySetup(() => {
+      const redirectUrl = Cookies.get('ca_redirect')
+      if (redirectUrl) {
+        Cookies.remove('ca_redirect')
+        Navigate(redirectUrl)
+      } else {
+        Navigate('/chores')
+      }
+    })
   }
 
   const handleMFAError = errorMessage => {
@@ -569,6 +668,21 @@ const LoginView = () => {
           <AuthSubmitButton loading={isSubmitting} sx={{ mt: 3 }}>
             {loginType === 'sub' ? 'Sign in as sub account' : 'Sign in'}
           </AuthSubmitButton>
+
+          {isPasskeySupported() && (
+            <Button
+              fullWidth
+              variant='outlined'
+              color='neutral'
+              size='lg'
+              loading={isPasskeySubmitting}
+              startDecorator={<Fingerprint />}
+              sx={{ ...authButtonSx, mt: 1.5 }}
+              onClick={handlePasskeyLogin}
+            >
+              {t('signInWithPasskey')}
+            </Button>
+          )}
         </Box>
       )}
 
@@ -583,7 +697,7 @@ const LoginView = () => {
             discoveryDocs='claims_supported'
             access_type='online'
             isOnlyGetToken={true}
-            onResolve={({ provider, data }) => {
+            onResolve={({ data, provider }) => {
               loggedWithProvider(provider, data)
             }}
             onReject={() => {
@@ -685,6 +799,11 @@ const LoginView = () => {
         sessionToken={mfaSessionToken}
         onSuccess={handleMFASuccess}
         onError={handleMFAError}
+      />
+
+      <PasskeyPromptModal
+        open={passkeyPromptOpen}
+        onDone={handlePasskeyPromptDone}
       />
     </AuthShell>
   )

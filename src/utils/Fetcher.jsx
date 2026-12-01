@@ -608,6 +608,65 @@ const RegenerateBackupCodes = code => {
   })
 }
 
+// Passkey (WebAuthn) Related Functions
+const GetPasskeys = () => {
+  return Fetch(`/users/passkeys`, {
+    method: 'GET',
+    headers: HEADERS(),
+  })
+}
+
+const BeginPasskeyRegistration = () => {
+  return Fetch(`/users/passkeys/register/begin`, {
+    method: 'POST',
+    headers: HEADERS(),
+  })
+}
+
+const FinishPasskeyRegistration = (sessionToken, name, credentialJSON) => {
+  return Fetch(
+    `/users/passkeys/register/finish?session_token=${encodeURIComponent(sessionToken)}&name=${encodeURIComponent(name)}`,
+    {
+      method: 'POST',
+      headers: HEADERS(),
+      body: JSON.stringify(credentialJSON),
+    },
+  )
+}
+
+const RenamePasskeyApi = (id, name) => {
+  return Fetch(`/users/passkeys/${id}`, {
+    method: 'PUT',
+    headers: HEADERS(),
+    body: JSON.stringify({ name }),
+  })
+}
+
+const DeletePasskeyApi = id => {
+  return Fetch(`/users/passkeys/${id}`, {
+    method: 'DELETE',
+    headers: HEADERS(),
+  })
+}
+
+// Unauthenticated - used from the login screen, before any token exists.
+const BeginPasskeyLogin = () => {
+  const baseURL = apiManager.getApiURL()
+  return fetch(`${baseURL}/auth/passkey/login/begin`, { method: 'POST' })
+}
+
+const FinishPasskeyLogin = (sessionToken, assertionJSON) => {
+  const baseURL = apiManager.getApiURL()
+  return fetch(
+    `${baseURL}/auth/passkey/login/finish?session_token=${encodeURIComponent(sessionToken)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(assertionJSON),
+    },
+  )
+}
+
 const VerifyMFA = (sessionToken, code) => {
   const baseURL = apiManager.getApiURL()
   return fetch(`${baseURL}/auth/mfa/verify`, {
@@ -770,7 +829,7 @@ const DeleteUser = (password, confirmation, transferOptions = []) => {
 const UploadChoreAttachment = (
   file,
   entityType,
-  { entityId, draftId } = {},
+  { draftId, entityId } = {},
 ) => {
   const formData = new FormData()
   formData.append('file', file)
@@ -1037,13 +1096,10 @@ const RegenerateFilterShare = id => {
 
 export {
   AcceptCircleMemberRequest,
-  DeleteChoreAttachment,
-  DeleteDraftAttachment,
-  GetChoreAttachments,
-  SignAssetURL,
-  UploadChoreAttachment,
   ApproveChore,
   ArchiveChore,
+  BeginPasskeyLogin,
+  BeginPasskeyRegistration,
   CancelSubscription,
   ChangePassword,
   CheckUserDeletion,
@@ -1062,12 +1118,15 @@ export {
   CreateThing,
   DeleteChildUser,
   DeleteChore,
+  DeleteChoreAttachment,
   DeleteChoreComment,
   DeleteChoreHistory,
   DeleteCircleMember,
+  DeleteDraftAttachment,
   DeleteFilter,
   DeleteLabel,
   DeleteLongLiveToken,
+  DeletePasskeyApi,
   DeleteProject,
   DeleteThing,
   DeleteTimeSession,
@@ -1075,10 +1134,13 @@ export {
   DisableFilterShare,
   DisableMFA,
   EnableFilterShare,
+  FinishPasskeyLogin,
+  FinishPasskeyRegistration,
   GetAllCircleMembers,
   GetAllUsers,
   GetArchivedChores,
   GetChildUsers,
+  GetChoreAttachments,
   GetChoreByID,
   GetChoreComments,
   GetChoreDetailById,
@@ -1095,6 +1157,7 @@ export {
   GetLabels,
   GetLongLiveTokens,
   GetMFAStatus,
+  GetPasskeys,
   GetPinnedFilters,
   GetProjectById,
   GetProjects,
@@ -1120,12 +1183,14 @@ export {
   RegenerateFilterShare,
   RegisterDeviceToken,
   RejectChore,
+  RenamePasskeyApi,
   ResetChoreTimer,
   ResetPassword,
   RestoreBackup,
   SaveChore,
   SaveThing,
   SetupMFA,
+  SignAssetURL,
   signUp,
   SkipChore,
   StartChore,
@@ -1149,5 +1214,6 @@ export {
   UpdateThingState,
   UpdateTimeSession,
   UpdateUserDetails,
+  UploadChoreAttachment,
   VerifyMFA,
 }
