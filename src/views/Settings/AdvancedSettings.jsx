@@ -1,3 +1,4 @@
+import { ContentCopyRounded } from '@mui/icons-material'
 import {
   Box,
   Button,
@@ -5,6 +6,7 @@ import {
   Chip,
   FormControl,
   FormHelperText,
+  IconButton,
   Input,
   Typography,
 } from '@mui/joy'
@@ -15,7 +17,14 @@ import { useTranslation } from 'react-i18next'
 import RealTimeSettings from '../../components/RealTimeSettings'
 import { useUserProfile } from '../../queries/UserQueries'
 import { useNotification } from '../../service/NotificationProvider'
-import { GetUserCircle, PutWebhookURL } from '../../utils/Fetcher'
+import {
+  DisableCalendarFeed,
+  EnableCalendarFeed,
+  GetCalendarFeedStatus,
+  GetUserCircle,
+  PutWebhookURL,
+  RegenerateCalendarFeed,
+} from '../../utils/Fetcher'
 import { isPlusAccount } from '../../utils/Helpers'
 import { offlineDB } from '../../utils/OfflineDB'
 import {
@@ -38,6 +47,8 @@ const AdvancedSettings = () => {
   const [webhookURL, setWebhookURL] = useState(null)
   const [webhookError, setWebhookError] = useState(null)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [calendarFeedUrl, setCalendarFeedUrl] = useState(null)
+  const [calendarFeedLoading, setCalendarFeedLoading] = useState(false)
   const [offlineEnabled, setOfflineEnabled] = useState(
     isOfflineFeatureEnabled(),
   )
@@ -56,6 +67,15 @@ const AdvancedSettings = () => {
         setWebhookURL(data.res ? data.res[0].webhook_url : null)
       })
     })
+  }, [])
+
+  useEffect(() => {
+    GetCalendarFeedStatus()
+      .then(resp => resp.json())
+      .then(data => {
+        setCalendarFeedUrl(data.enabled ? data.feedUrl : null)
+      })
+      .catch(() => {})
   }, [])
 
   // Check if user is admin based on userRole from the circle data
@@ -124,6 +144,65 @@ const AdvancedSettings = () => {
     }
 
     showDisableOfflineConfirmation()
+  }
+
+  const toggleCalendarFeed = () => {
+    setCalendarFeedLoading(true)
+    const action = calendarFeedUrl !== null ? DisableCalendarFeed : EnableCalendarFeed
+    action()
+      .then(resp => resp.json())
+      .then(data => {
+        setCalendarFeedUrl(data.enabled ? data.feedUrl : null)
+      })
+      .catch(() => {
+        showNotification({
+          type: 'error',
+          message: t('advanced.calendarFeedError'),
+        })
+      })
+      .finally(() => setCalendarFeedLoading(false))
+  }
+
+  const copyCalendarFeedUrl = () => {
+    navigator.clipboard.writeText(calendarFeedUrl)
+    showNotification({
+      type: 'success',
+      message: t('advanced.calendarFeedCopied'),
+    })
+  }
+
+  const regenerateCalendarFeed = () => {
+    setConfirmModalConfig({
+      isOpen: true,
+      title: t('advanced.calendarFeedRegenerateTitle'),
+      message: t('advanced.calendarFeedRegenerateMessage'),
+      confirmText: t('advanced.calendarFeedRegenerateConfirm'),
+      cancelText: t('common.cancel'),
+      color: 'warning',
+      onClose: isConfirmed => {
+        setConfirmModalConfig({})
+        if (!isConfirmed) {
+          return
+        }
+        setCalendarFeedLoading(true)
+        RegenerateCalendarFeed()
+          .then(resp => resp.json())
+          .then(data => {
+            setCalendarFeedUrl(data.enabled ? data.feedUrl : null)
+            showNotification({
+              type: 'success',
+              message: t('advanced.calendarFeedRegenerated'),
+            })
+          })
+          .catch(() => {
+            showNotification({
+              type: 'error',
+              message: t('advanced.calendarFeedError'),
+            })
+          })
+          .finally(() => setCalendarFeedLoading(false))
+      },
+    })
   }
 
   // if (!userProfile) {
@@ -253,6 +332,63 @@ const AdvancedSettings = () => {
                   disabled={!isPlusAccount(userProfile)}
                 >
                   {t('common.save')}
+                </Button>
+              </Box>
+            )}
+          </>
+        )}
+
+        {/* Family Calendar Feed - Only show for admins */}
+        {isAdmin && (
+          <>
+            <Typography level='title-lg' mt={2}>
+              {t('advanced.calendarFeedTitle')}
+            </Typography>
+            <Typography level='body-md' mt={-1}>
+              {t('advanced.calendarFeedDescription')}
+            </Typography>
+            <FormControl sx={{ mt: 1 }}>
+              <Checkbox
+                checked={calendarFeedUrl !== null}
+                onClick={toggleCalendarFeed}
+                variant='soft'
+                label={t('advanced.calendarFeedToggle')}
+                disabled={calendarFeedLoading}
+                overlay
+              />
+              <FormHelperText>
+                {t('advanced.calendarFeedHelper')}
+              </FormHelperText>
+            </FormControl>
+
+            {calendarFeedUrl !== null && (
+              <Box>
+                <Typography level='title-sm'>
+                  {t('advanced.calendarFeedURL')}
+                </Typography>
+                <Box sx={{ display: 'flex', gap: 1, mb: 1 }}>
+                  <Input
+                    value={calendarFeedUrl}
+                    readOnly
+                    size='lg'
+                    sx={{ width: '320px' }}
+                  />
+                  <IconButton
+                    variant='soft'
+                    onClick={copyCalendarFeedUrl}
+                    aria-label={t('advanced.calendarFeedCopy')}
+                  >
+                    <ContentCopyRounded />
+                  </IconButton>
+                </Box>
+                <Button
+                  variant='soft'
+                  color='warning'
+                  sx={{ mt: 1 }}
+                  disabled={calendarFeedLoading}
+                  onClick={regenerateCalendarFeed}
+                >
+                  {t('advanced.calendarFeedRegenerate')}
                 </Button>
               </Box>
             )}

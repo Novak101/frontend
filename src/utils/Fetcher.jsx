@@ -760,6 +760,34 @@ const PutWebhookURL = url => {
   })
 }
 
+const GetCalendarFeedStatus = () => {
+  return Fetch(`/circles/calendar`, {
+    method: 'GET',
+    headers: HEADERS(),
+  })
+}
+
+const EnableCalendarFeed = () => {
+  return Fetch(`/circles/calendar/enable`, {
+    method: 'POST',
+    headers: HEADERS(),
+  })
+}
+
+const DisableCalendarFeed = () => {
+  return Fetch(`/circles/calendar/disable`, {
+    method: 'POST',
+    headers: HEADERS(),
+  })
+}
+
+const RegenerateCalendarFeed = () => {
+  return Fetch(`/circles/calendar/regenerate`, {
+    method: 'POST',
+    headers: HEADERS(),
+  })
+}
+
 const GetStorageUsage = () => {
   return Fetch(`/users/storage`, {
     method: 'GET',
@@ -1131,14 +1159,17 @@ export {
   DeleteThing,
   DeleteTimeSession,
   DeleteUser,
+  DisableCalendarFeed,
   DisableFilterShare,
   DisableMFA,
+  EnableCalendarFeed,
   EnableFilterShare,
   FinishPasskeyLogin,
   FinishPasskeyRegistration,
   GetAllCircleMembers,
   GetAllUsers,
   GetArchivedChores,
+  GetCalendarFeedStatus,
   GetChildUsers,
   GetChoreAttachments,
   GetChoreByID,
@@ -1180,6 +1211,7 @@ export {
   RedeemPoints,
   RefreshToken,
   RegenerateBackupCodes,
+  RegenerateCalendarFeed,
   RegenerateFilterShare,
   RegisterDeviceToken,
   RejectChore,
