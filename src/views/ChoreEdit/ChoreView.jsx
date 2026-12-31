@@ -557,6 +557,12 @@ const ChoreView = () => {
         await offlineDB.saveChores([{ ...chore, isActive: true }])
         setChore({ ...chore, isActive: true })
         queryClient.invalidateQueries(['chores'])
+      } else {
+        const body = await response.json().catch(() => null)
+        showError({
+          title: 'Failed to restore',
+          message: body?.error || 'Unable to restore task',
+        })
       }
     } catch (error) {
       const isNetworkError = err =>

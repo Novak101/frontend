@@ -423,7 +423,14 @@ export const useArchiveChore = () => {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ArchiveChore,
+    mutationFn: async id => {
+      const response = await ArchiveChore(id)
+      if (!response.ok) {
+        const body = await response.json().catch(() => null)
+        throw new Error(body?.error || 'Unable to archive chore')
+      }
+      return response
+    },
     onSuccess: () => {
       queryClient.invalidateQueries(['chores'])
     },
@@ -434,7 +441,14 @@ export const useUnArchiveChore = () => {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: UnArchiveChore,
+    mutationFn: async id => {
+      const response = await UnArchiveChore(id)
+      if (!response.ok) {
+        const body = await response.json().catch(() => null)
+        throw new Error(body?.error || 'Unable to restore chore')
+      }
+      return response
+    },
     onSuccess: () => {
       queryClient.invalidateQueries(['chores'])
     },
